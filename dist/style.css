@@ -24,7 +24,11 @@
 @media(max-width:550px){.seller-profile dl{grid-template-columns:1fr;gap:4px}.seller-profile dd{margin-bottom:10px}.product-seller .seller-profile-link{max-width:115px}.checkout-seller{padding:12px}.delivery-summary,.shipment-summary{padding:12px}}
 
 /* Product review composer */
-.review-form-intro{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid #e1e9df;border-radius:12px;background:#f3f7f1}.review-form-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:#dfece2;color:#285840;font-size:23px}.review-form-intro small,.review-form-intro strong{display:block}.review-form-intro small{color:#748777;font-size:12px;margin-bottom:3px}.review-form-intro strong{font-size:15px;line-height:1.5}.review-rating{margin:0;padding:18px 20px;border:1px solid #e4e9df;border-radius:12px;text-align:center;background:#fff}.review-rating legend{padding:0 6px;font-size:15px;font-weight:700;color:var(--ink);text-align:left}.review-rating-hint{margin:0 0 8px;color:#718072;font-size:12px}.review-stars{display:flex;flex-direction:row-reverse;justify-content:center;gap:3px}.review-stars input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.review-stars label{display:grid;place-items:center;width:48px;height:48px;padding:0;cursor:pointer;color:#d9ded5;font-size:39px;line-height:1;transition:color .15s,transform .15s}.review-stars input:checked~label,.review-stars label:hover,.review-stars label:hover~label{color:#e5a13e}.review-stars label:hover{transform:scale(1.12)}.review-stars input:focus-visible+label{outline:3px solid #d89349;outline-offset:2px;border-radius:5px}.review-rating-status{min-height:21px;margin:7px 0 0;color:#466b51;font-size:13px;font-weight:700}.review-comment-label{font-weight:700}.review-comment-label textarea{margin-top:8px;resize:vertical;line-height:1.65}.review-form-footer{display:flex;justify-content:space-between;gap:12px;margin-top:-8px;color:#788578;font-size:11px;line-height:1.6}.review-form-footer span:last-child{white-space:nowrap}@media(max-width:480px){.review-rating{padding:15px 10px}.review-stars{gap:0}.review-stars label{width:44px;height:44px;font-size:35px}.review-form-footer{font-size:10px}}
+.review-form-intro{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid #e1e9df;border-radius:12px;background:#f3f7f1}.review-form-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:#dfece2;color:#285840;font-size:23px}.review-form-intro small,.review-form-intro strong{display:block}.review-form-intro small{color:#748777;font-size:12px;margin-bottom:3px}.review-form-intro strong{font-size:15px;line-height:1.5}.review-rating{margin:0;padding:18px 20px;border:1px solid #e4e9df;border-radius:12px;text-align:center;background:#fff}.review-rating legend{padding:0 6px;font-size:15px;font-weight:700;color:var(--ink);text-align:left}.review-rating-hint{margin:0 0 8px;color:#718072;font-size:12px}.review-stars{display:flex;justify-content:center;gap:3px}.review-stars input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.review-stars label{display:grid;place-items:center;width:48px;height:48px;padding:0;cursor:pointer;color:#d9ded5;font-size:39px;line-height:1;transition:color .15s,transform .15s}.review-stars input:checked+label,.review-stars label:has(~input:checked){color:#e5a13e}
+@media(hover:hover){
+ .review-stars:has(label:hover) label{color:#d9ded5}
+ .review-stars:has(label:hover) label:hover,.review-stars:has(label:hover) label:has(~label:hover){color:#e5a13e}
+}.review-stars label:hover{transform:scale(1.12)}.review-stars input:focus-visible+label{outline:3px solid #d89349;outline-offset:2px;border-radius:5px}.review-rating-status{min-height:21px;margin:7px 0 0;color:#466b51;font-size:13px;font-weight:700}.review-comment-label{font-weight:700}.review-comment-label textarea{margin-top:8px;resize:vertical;line-height:1.65}.review-form-footer{display:flex;justify-content:space-between;gap:12px;margin-top:-8px;color:#788578;font-size:11px;line-height:1.6}.review-form-footer span:last-child{white-space:nowrap}@media(max-width:480px){.review-rating{padding:15px 10px}.review-stars{gap:0}.review-stars label{width:44px;height:44px;font-size:35px}.review-form-footer{font-size:10px}}
 
 /* Customer feedback in the product detail view */
 .review-display { margin-top: 2rem; padding-top: 1.75rem; border-top: 1px solid #e2e6db; }
@@ -49,3 +53,32 @@
 .review-display-empty strong { color: #526b5a; }
 .review-display-empty p { margin: .2rem 0 0; color: #829080; font-size: .87rem; }
 @media (max-width: 520px) { .review-display-heading { align-items: flex-start; gap: .7rem; } .review-display-score { min-width: 96px; padding: .7rem; } .review-display-score strong { font-size: 1.5rem; } .review-display-card { padding: 1rem; } .review-display-card-top { flex-wrap: wrap; gap: .4rem; } }
+
+.topline {align-items:center;gap:8px;flex-wrap:wrap}
+#try-market {background:#f2eddc;color:var(--deep);border:0;border-radius:20px;padding:6px 14px;font-size:13px;font-weight:700}
+#try-market:hover {background:white}
+.trial-roles,.trial-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}
+.trial-roles section,.trial-card {display:grid;align-content:start;gap:10px;padding:18px;background:white;border:1px solid var(--line);border-radius:14px;text-align:left;overflow-wrap:anywhere}
+.trial-roles h3,.trial-roles p {margin:0}
+.trial-roles p,.trial-note {color:#506354;font-size:13px}
+.trial-roles .button:first-of-type {background:var(--green);color:white}
+.trial-card img {width:100%;aspect-ratio:2;object-fit:cover;border-radius:9px;background:#f1f2ed}
+.trial-card span {color:var(--green);font-weight:700}
+.trial-card:hover {border-color:var(--green)}
+.teaching-steps {display:flex;list-style:none;padding:0;gap:4px;font-size:12px}
+.teaching-steps li {flex:1;border-top:4px solid #ddd;padding-top:6px;color:#666}
+.teaching-steps .done {border-color:var(--green);color:var(--green);font-weight:700}
+.teaching-id,.order-id,.order-card,.review-form-intro,.teaching-receipt,#modal-title {overflow-wrap:anywhere}
+#modal-body [data-teach="account"] {padding:6px 0;border:0;background:none;color:var(--green);margin-bottom:10px;min-height:40px}
+#modal-body [data-teach],.review-item .button {white-space:normal;max-width:100%;height:auto;overflow-wrap:anywhere}
+#modal-body .review-item {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
+.review-rating,.form-stack>* {min-width:0}
+@media(max-width:600px){
+ .trial-roles {grid-template-columns:1fr}
+ .trial-card {padding:10px}
+ .trial-card img {aspect-ratio:1}
+ .topline {justify-content:center}
+ #try-market {padding:7px 10px;font-size:12px}
+ .teaching-steps {font-size:10px}
+ .review-stars label {width:min(44px,15vw)}
+}

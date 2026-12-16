@@ -19,6 +19,10 @@ export function createPresentationApplication({origin='http://localhost:4173',pr
  CREATE TABLE IF NOT EXISTS demo_products(session_id TEXT NOT NULL REFERENCES demo_sessions(id) ON DELETE CASCADE,id TEXT NOT NULL,data TEXT NOT NULL,price INTEGER NOT NULL CHECK(price BETWEEN 1 AND 10000000),status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','reserved','sold')),PRIMARY KEY(session_id,id));
  CREATE TABLE IF NOT EXISTS demo_cart(session_id TEXT NOT NULL,product_id TEXT NOT NULL,PRIMARY KEY(session_id,product_id),FOREIGN KEY(session_id,product_id) REFERENCES demo_products(session_id,id) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS demo_orders(id TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES demo_sessions(id) ON DELETE CASCADE,status TEXT NOT NULL CHECK(status IN ('awaiting_payment','paid_demo','preparing','ready','completed','cancelled')),total INTEGER NOT NULL CHECK(total>0),items TEXT NOT NULL,request_key TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(session_id,request_key));
+ CREATE TABLE IF NOT EXISTS demo_reviews(
+   order_id TEXT REFERENCES demo_orders(id) ON DELETE CASCADE,
+   product_id TEXT NOT NULL, rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+   comment TEXT NOT NULL, PRIMARY KEY(order_id,product_id));
  CREATE TABLE IF NOT EXISTS demo_payments(id TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES demo_sessions(id) ON DELETE CASCADE,order_id TEXT NOT NULL REFERENCES demo_orders(id),total INTEGER NOT NULL,method TEXT NOT NULL CHECK(method IN ('qr_demo','card_demo')),outcome TEXT NOT NULL CHECK(outcome IN ('success','declined')),request_key TEXT NOT NULL,payload_hash TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(session_id,request_key));
  CREATE TABLE IF NOT EXISTS demo_receipts(id TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES demo_sessions(id) ON DELETE CASCADE,order_id TEXT NOT NULL UNIQUE REFERENCES demo_orders(id),total INTEGER NOT NULL,currency TEXT NOT NULL DEFAULT 'THB',method TEXT NOT NULL,created_at INTEGER NOT NULL);
  CREATE TRIGGER IF NOT EXISTS demo_receipts_immutable BEFORE UPDATE ON demo_receipts BEGIN SELECT RAISE(ABORT,'Demo receipts are immutable');END;
@@ -46,7 +50,8 @@ export function createPresentationApplication({origin='http://localhost:4173',pr
  function snapshot(s){
   s=one('SELECT * FROM demo_sessions WHERE id=?',s.id);
   const orders=all('SELECT * FROM demo_orders WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(o=>({id:o.id,status:o.status,total:o.total,items:JSON.parse(o.items),at:o.created_at,updatedAt:o.updated_at,receiptId:one('SELECT id FROM demo_receipts WHERE order_id=? AND session_id=?',o.id,s.id)?.id||null}));
-  return {demo:true,notice:'โหมดสาธิตสำหรับนำเสนอ ไม่มีการชำระเงินจริง',csrf:s.csrf,role:s.role,serverTime:clock(),images,categories,products:all('SELECT * FROM demo_products WHERE session_id=? AND deleted_at IS NULL ORDER BY rowid',s.id).map(p=>({...JSON.parse(p.data),price:p.price,status:p.status,isDemo:true})),deletedProducts:all('SELECT * FROM demo_products WHERE session_id=? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC',s.id).map(p=>({...JSON.parse(p.data),price:p.price,status:p.status,deletedAt:p.deleted_at,isDemo:true})),stores:demoStores.map(shop=>({...shop,isDemo:true})),cart:all('SELECT product_id FROM demo_cart WHERE session_id=? ORDER BY product_id',s.id).map(x=>x.product_id),orders,sales:orders,receipts:all('SELECT * FROM demo_receipts WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(r=>({id:r.id,orderId:r.order_id,total:r.total,currency:r.currency,method:r.method,at:r.created_at,demo:true})),paymentAttempts:all('SELECT * FROM demo_payments WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(p=>({id:p.id,orderId:p.order_id,total:p.total,method:p.method,outcome:p.outcome,at:p.created_at,demo:true}))};
+  const reviews=all('SELECT r.* FROM demo_reviews r JOIN demo_orders o ON o.id=r.order_id WHERE o.session_id=?',s.id);
+  return {reviews,demo:true,notice:'โหมดสาธิตสำหรับนำเสนอ ไม่มีการชำระเงินจริง',csrf:s.csrf,role:s.role,serverTime:clock(),images,categories,products:all('SELECT * FROM demo_products WHERE session_id=? AND deleted_at IS NULL ORDER BY rowid',s.id).map(p=>({...JSON.parse(p.data),price:p.price,status:p.status,isDemo:true})),deletedProducts:all('SELECT * FROM demo_products WHERE session_id=? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC',s.id).map(p=>({...JSON.parse(p.data),price:p.price,status:p.status,deletedAt:p.deleted_at,isDemo:true})),stores:demoStores.map(shop=>({...shop,isDemo:true})),cart:all('SELECT product_id FROM demo_cart WHERE session_id=? ORDER BY product_id',s.id).map(x=>x.product_id),orders,sales:orders,receipts:all('SELECT * FROM demo_receipts WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(r=>({id:r.id,orderId:r.order_id,total:r.total,currency:r.currency,method:r.method,at:r.created_at,demo:true})),paymentAttempts:all('SELECT * FROM demo_payments WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(p=>({id:p.id,orderId:p.order_id,total:p.total,method:p.method,outcome:p.outcome,at:p.created_at,demo:true}))};
  }
  async function body(req){let bytes=0,chunks=[];for await(const chunk of req){bytes+=chunk.length;if(bytes>16384)fail(413,'ข้อมูลเดโมใหญ่เกินไป');chunks.push(chunk);}if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))fail(415,'ต้องส่ง JSON');try{const result=JSON.parse(Buffer.concat(chunks).toString());if(!result||Array.isArray(result)||typeof result!=='object')throw Error();return result;}catch{fail(400,'JSON ไม่ถูกต้อง');}}
  function json(res,value,status=200){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));}
@@ -57,6 +62,20 @@ export function createPresentationApplication({origin='http://localhost:4173',pr
    const write=!['GET','HEAD'].includes(req.method),s=session(req,res);limit('all:'+s.id,300,60000);
    if(write){if(req.headers.origin!==origin||!secureEqual(req.headers['x-csrf-token'],s.csrf))fail(403,'คำขอเดโมไม่ผ่าน CSRF กรุณารีเฟรช');limit('write:'+s.id,100,60000);}
    if(route==='/api/demo/state'&&req.method==='GET'){json(res,snapshot(s));return true;}
+   const review=route.match(/^\/api\/demo\/orders\/([^/]+)\/reviews$/);
+   if(review&&req.method==='POST'){
+    requireRole(s,'buyer');
+    const input=validate(await body(req),['rating','comment','productId']);
+    const order=ownOrder(s,review[1]);
+    if(order.status!=='completed'||!JSON.parse(order.items).some(item=>item.id===input.productId))
+      fail(409,'ยืนยันรับสินค้ารายการนี้ก่อนรีวิว');
+    const rating=integer(input.rating,'คะแนน',1,5);
+    const comment=string(input.comment,'ความคิดเห็น',{max:500});
+    const saved=run('INSERT OR IGNORE INTO demo_reviews VALUES(?,?,?,?)',order.id,input.productId,rating,comment);
+    if(!saved.changes)fail(409,'รีวิวสินค้านี้แล้ว');
+    json(res,snapshot(s),201);
+    return true;
+   }
    if(route==='/api/demo/role'&&req.method==='POST'){const b=validate(await body(req),['role']);const role=choice(b.role,['buyer','seller'],'บทบาท');run('UPDATE demo_sessions SET role=? WHERE id=?',role,s.id);json(res,snapshot(s));return true;}
    if(route==='/api/demo/reset'&&req.method==='POST'){validate(await body(req),[]);limit('reset-ip:'+hash(req.socket.remoteAddress||'unknown'),30,60000);transaction(()=>purgeSession(s.id));json(res,snapshot(createSession(res)));return true;}
    if(/^\/api\/demo\/cart\/[^/]+$/.test(route)&&['PUT','DELETE'].includes(req.method)){

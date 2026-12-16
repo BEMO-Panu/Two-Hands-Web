@@ -59,3 +59,25 @@ test('Seller can soft-delete and restore own demo listings, but cannot delete an
  await a.req('/role','POST',{role:'buyer'});await a.req('/cart/'+p.id,'PUT');r=await a.req('/orders','POST',{requestKey:key()});assert.equal(r.status,201);
  await a.req('/role','POST',{role:'seller'});assert.equal((await a.req('/products/'+p.id,'DELETE')).status,409);
 }));
+
+test('Guest reviews require receipt, belong to one session and reset with the order',()=>setup(async({browser})=>{
+ const buyer=await browser(), stranger=await browser();
+ const purchase=await order(buyer);
+ const path='/orders/'+purchase.id;
+ const review={productId:purchase.product,rating:4,comment:'ตรงตามรายละเอียด'};
+ const submit=(client,data=review)=>client.req(path+'/reviews','POST',data);
+ assert.equal((await submit(buyer)).status,409);
+ await buyer.req(path+'/pay','POST',{method:'qr_demo',outcome:'success',requestKey:key()});
+ await buyer.req('/role','POST',{role:'seller'});
+ for(const status of ['preparing','ready'])await buyer.req(path+'/fulfill','POST',{status});
+ await buyer.req('/role','POST',{role:'buyer'});
+ await buyer.req(path+'/receive','POST');
+ await stranger.req('/state');
+ assert.equal((await submit(stranger)).status,404);
+ assert.equal((await submit(buyer,{...review,rating:6})).status,400);
+ assert.equal((await submit(buyer,{...review,productId:'missing'})).status,409);
+ assert.equal((await submit(buyer)).status,201);
+ assert.equal((await submit(buyer)).status,409);
+ assert.deepEqual((await stranger.req('/state')).data.reviews,[]);
+ assert.deepEqual((await buyer.req('/reset','POST')).data.reviews,[]);
+}));

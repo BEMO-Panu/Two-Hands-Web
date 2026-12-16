@@ -1,3 +1,4 @@
+import {createMainDemoUI} from './presentation-ui.js';
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
@@ -28,7 +29,7 @@ const remaining=p=>{const t=Math.max(0,Math.floor((endTime(p)-Date.now()-clockOf
 const photo=p=>(p.image?.startsWith('/media/')||p.image?.startsWith('/api/media/'))?p.image:state.images[p.image]||'';
 const modal=$('#modal');
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),5000);}
-function openModal(title,html,kicker='TWO-HANDS'){ releasePhotoPreview(); $('#modal-title').textContent=title;$('#modal-kicker').textContent=kicker;$('#modal-body').innerHTML=html;hydrate($('#modal-body'));if(!modal.open)modal.showModal();}
+function openModal(title,html,kicker='TWO-HANDS'){ releasePhotoPreview(); $('#modal-title').textContent=title;$('#modal-kicker').textContent=kicker;$('#modal-body').innerHTML=html;hydrate($('#modal-body'));if(!modal.open)modal.showModal();modal.scrollTop=0;$('#modal-body').scrollTop=0;}
 function closeModal(){adminResume=null;releasePhotoPreview();modal.close();activeProduct=null;}
 $('.close-modal').onclick=closeModal;
 function updateCounts(){for(const [id,n] of [['favorite-count',state.favorites.length],['cart-count',state.cart.length]]){$('#'+id).textContent=n;$('#'+id).hidden=!n;}$('#account-nav').textContent=state.user?state.user.name.slice(0,2):'เข้าสู่ระบบ';}
@@ -146,7 +147,15 @@ function orderReviewButtons(o){
 }
 function showProductReview(orderId,productId){
  const o=state.orders.find(x=>x.id===orderId),item=o?.items?.find(i=>i.id===productId);if(!o||!item)return;
- form('ให้ดาวและรีวิว',`<div class="review-form-intro"><span class="review-form-icon" aria-hidden="true">✦</span><div><small>รีวิวจากคำสั่งซื้อของคุณ</small><strong>${esc(item.title)}</strong></div></div>${o.source==='sample'?'<div class="notice">รายการตัวอย่าง · รีวิวนี้จะแสดงว่าเป็นการทดลอง</div>':''}<fieldset class="review-rating"><legend>ให้คะแนนสินค้านี้</legend><p class="review-rating-hint">แตะดาวเพื่อเลือกคะแนน</p><div class="review-stars" aria-describedby="review-rating-status">${[5,4,3,2,1].map(n=>`<input type="radio" name="rating" id="review-star-${n}" value="${n}" required><label for="review-star-${n}" aria-label="${n} ดาว"><span aria-hidden="true">★</span></label>`).join('')}</div><p id="review-rating-status" class="review-rating-status" aria-live="polite">เลือกคะแนนของคุณ</p></fieldset><label class="review-comment-label">บอกเล่าประสบการณ์ของคุณ<textarea name="comment" required minlength="1" maxlength="500" rows="4" placeholder="สินค้าเป็นอย่างไรบ้าง? เล่าให้ผู้ซื้อคนอื่นฟัง"></textarea></label><div class="review-form-footer"><span>รีวิวจะแสดงต่อสาธารณะ กรุณาไม่ใส่ข้อมูลส่วนตัว</span><span id="review-comment-count">0 / 500</span></div>`,'ส่งรีวิว',async f=>{await write('/orders/'+encodeURIComponent(orderId)+'/reviews','POST',{productId,rating:Number(f.get('rating')),comment:String(f.get('comment')||'')});showOrders();toast('ส่งรีวิวเรียบร้อย');});
+ composeReview(item,o.source==='sample',async data=>{
+  await write('/orders/'+encodeURIComponent(orderId)+'/reviews','POST',data);
+  showOrders();
+ });
+}
+function composeReview(item,sample,save,privateTrial=false){
+ form('ให้ดาวและรีวิว',`<div class="review-form-intro"><span class="review-form-icon" aria-hidden="true">✦</span><div><small>รีวิวจากคำสั่งซื้อของคุณ</small><strong>${esc(item.title)}</strong></div></div>${sample?'<div class="notice">รายการตัวอย่าง · รีวิวนี้จะแสดงว่าเป็นการทดลอง</div>':''}<fieldset class="review-rating"><legend>ให้คะแนนสินค้านี้</legend><p class="review-rating-hint">แตะดาวเพื่อเลือกคะแนน</p><div class="review-stars" aria-describedby="review-rating-status">${[1,2,3,4,5].map(n=>`<input type="radio" name="rating" id="review-star-${n}" value="${n}" required><label for="review-star-${n}" aria-label="${n} ดาว"><span aria-hidden="true">★</span></label>`).join('')}</div><p id="review-rating-status" class="review-rating-status" aria-live="polite">เลือกคะแนนของคุณ</p></fieldset><label class="review-comment-label">บอกเล่าประสบการณ์ของคุณ<textarea name="comment" required minlength="1" maxlength="500" rows="4" placeholder="สินค้าเป็นอย่างไรบ้าง? เล่าให้ผู้ซื้อคนอื่นฟัง"></textarea></label><div class="review-form-footer"><span>${privateTrial?'เห็นเฉพาะในชุดทดลองนี้':'รีวิวจะแสดงต่อสาธารณะ'} กรุณาไม่ใส่ข้อมูลส่วนตัว</span><span id="review-comment-count">0 / 500</span></div>`,'ส่งรีวิว',async f=>{const comment=String(f.get('comment')||'').trim();
+ if(!comment)throw Error('กรุณาเขียนความคิดเห็นก่อนส่ง');
+ await save({productId:item.id,rating:Number(f.get('rating')),comment});toast('ส่งรีวิวเรียบร้อย');});
  const reviewForm=$('#work-form'),ratingStatus=$('#review-rating-status'),comment=reviewForm.elements.comment;
  reviewForm.addEventListener('change',e=>{if(e.target.name==='rating')ratingStatus.textContent=['','ไม่พอใจ','ควรปรับปรุง','ปานกลาง','ดี','ดีมาก'][Number(e.target.value)]+' · '+e.target.value+' จาก 5 ดาว';});
  comment.addEventListener('input',()=>{$('#review-comment-count').textContent=comment.value.length+' / 500';});
@@ -249,7 +258,33 @@ document.addEventListener('click',async e=>{const el=e.target.closest('button,a'
 $('#search-form').onsubmit=e=>{e.preventDefault();query=$('#search').value.trim();view='discover';limit=8;render();};$('#sort').onchange=e=>{sort=e.target.value;render();};$('#load-more').onclick=()=>{limit+=8;render();};$('#reset-filters').onclick=resetFilters;
 for(const [id,fn] of Object.entries({'favorite-nav':()=>navigate('favorites'),'cart-nav':showCart,'account-nav':showAccount,'sell-nav':showSell,'editorial-sell':showSell,'hero-auction':()=>navigate('auctions'),'banner-auction':()=>navigate('auctions'),'safety-open':()=>navigate('safety')}))$('#'+id).onclick=fn;
 document.querySelectorAll('.brand').forEach(a=>a.onclick=e=>{e.preventDefault();resetFilters();});
-window.addEventListener('hashchange',tokenForm);
+let trialState={};
+async function trialRequest(path,method='GET',body){
+ const headers=method==='GET'?{}:{'X-CSRF-Token':trialState.csrf,'Content-Type':'application/json'};
+ const response=await fetch('/api'+path,{method,headers,body:JSON.stringify(body)});
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||'เปิดชุดทดลองไม่สำเร็จ');
+ trialState=data;
+ return data;
+}
+const trial=createMainDemoUI({
+ getState:()=>trialState,request:trialRequest,openModal,form,toast,esc,money,composeReview,
+ photo:item=>trialState.images[item.image]||''
+});
+async function startTrial(){
+ const trigger=$('#try-market');
+ trigger.disabled=true;
+ try{
+  await trialRequest('/demo/state');
+  trial.account();
+ }catch{
+  openModal('เปิดชุดทดลองไม่ได้','<p>กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง</p><button class="button primary" id="retry-trial">ลองอีกครั้ง</button>');
+  $('#retry-trial').onclick=startTrial;
+ }finally{trigger.disabled=false;}
+}
+$('#try-market').onclick=startTrial;
+if(location.hash==='#try')startTrial();
+window.addEventListener('hashchange',()=>location.hash==='#try'?startTrial():tokenForm());
 setInterval(()=>{document.querySelectorAll('[data-countdown]').forEach(el=>{const p=getProduct(el.dataset.countdown);if(p)el.textContent=remaining(p);});},1000);
 let auctionRefreshPending=false;
 function auctionSignature(p){return JSON.stringify([p.roundId,p.status,p.price,p.bids,p.endsAt,p.lastAuctionResult,state.bids[p.id]]);}
