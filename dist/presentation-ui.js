@@ -1,6 +1,6 @@
 // Classroom checkout rendered inside the normal Two-Hands storefront.
 // Every operation stays under /api/demo; live accounts and orders are untouched.
-export function createMainDemoUI({getState,request,openModal:display,form:displayForm,toast,esc,money,photo,composeReview}){
+export function createMainDemoUI({getState,animateCart,chat,request,openModal:display,form:displayForm,toast,esc,money,photo,composeReview}){
  const state=()=>getState();
  const names={awaiting_payment:'รอชำระเงินจำลอง',paid_demo:'ชำระเงินจำลองแล้ว',preparing:'ร้านกำลังเตรียมสินค้า',ready:'พร้อมรับสินค้า',completed:'รับสินค้าสำเร็จ',cancelled:'ยกเลิกแล้ว'};
  const btn=(action,label,id='',extra='')=>`<button type="button" class="button outline" data-teach="${action}" data-id="${esc(id)}" ${extra}>${label}</button>`;
@@ -19,6 +19,7 @@ export function createMainDemoUI({getState,request,openModal:display,form:displa
     <section><h3>ผู้ซื้อ</h3><p>สั่งซื้อ จ่ายจำลอง รับของและให้ดาว</p>
       ${btn('browse','เลือกซื้อสินค้า')}${btn('cart','ตะกร้า ('+state().cart.length+')')}${btn('orders','ดูคำสั่งซื้อ')}</section>
    </div>${note}<p>ข้อมูลแยกตามเบราว์เซอร์ เก็บได้สูงสุด 24 ชั่วโมงหรือจนกว่าเซิร์ฟเวอร์จะเริ่มใหม่</p>
+   ${[...chats.keys()].map(id=>btn('chat','แชท · '+(state().products.find(p=>p.id===id)?.title||'สินค้า'),id)).join('')}
    ${btn('reset','เริ่มทดลองใหม่')}`,'TWO-HANDS · ทดลองซื้อขาย');
  }
  async function browse(){
@@ -35,7 +36,22 @@ export function createMainDemoUI({getState,request,openModal:display,form:displa
    return btn('review','ให้ดาวและรีวิว '+item.title,order.id,'data-item="'+esc(item.id)+'"');
   }).join('');
  }
- function product(id){const p=state().products.find(p=>p.id===id);if(!p)return;openModal(p.title,`<div class="detail-layout"><img class="detail-image" src="${esc(photo(p))}" alt="${esc(p.title)}"><div><span class="status-pill pending">สินค้าจำลอง</span><p>${esc(p.description)}</p><p>${esc(p.location)} · ${esc(p.condition)}</p><strong class="detail-price">${money(p.price)}</strong>${note}${p.status==='active'?btn('add','เพิ่มลงตะกร้า',p.id):'<p>สินค้านี้ถูกจองหรือขายแล้วในชุดทดลองนี้</p>'}${btn('cart','เปิดตะกร้า')}</div></div>`);}
+ const chats=new Map();
+ function trialRoom(id,side='buyer'){
+  const p=state().products.find(item=>item.id===id);
+  if(!p)return account();
+  if(!chats.has(id))chats.set(id,[]);
+  const history=chats.get(id);
+  const buyer=side==='buyer';
+  chat.room({name:buyer?'คุณเป็นผู้ซื้อ':'คุณเป็นร้านค้า',title:p.title,trial:{
+   back:account,swap:()=>trialRoom(id,buyer?'seller':'buyer'),
+   request(body){
+    if(body)history.push({side,text:body.text,at:Date.now()});
+    return {messages:history.map(m=>({...m,mine:m.side===side}))};
+   }
+  }});
+ }
+ function product(id){const p=state().products.find(p=>p.id===id);if(!p)return;openModal(p.title,`<div class="detail-layout"><img class="detail-image" src="${esc(photo(p))}" alt="${esc(p.title)}"><div><span class="status-pill pending">สินค้าจำลอง</span><p>${esc(p.description)}</p><p>${esc(p.location)} · ${esc(p.condition)}</p><strong class="detail-price">${money(p.price)}</strong>${note}${p.status==='active'?btn('add','เพิ่มลงตะกร้า',p.id):'<p>สินค้านี้ถูกจองหรือขายแล้วในชุดทดลองนี้</p>'}${btn('cart','เปิดตะกร้า')}${btn('chat','แชทกับร้านค้า',id)}</div></div>`);}
  async function cart(){await role('buyer');const items=state().cart.map(id=>state().products.find(p=>p.id===id)).filter(Boolean);openModal('ตะกร้าของคุณ · ทดลอง',`${note}${items.map(p=>`<div class="cart-row"><img src="${esc(photo(p))}" alt="${esc(p.title)}"><div><h3>${esc(p.title)}</h3><strong>${money(p.price)}</strong></div>${btn('remove','ลบ',p.id)}</div>`).join('')}${items.length?`<div class="cart-total"><span>ยอดสินค้า</span><strong>${money(items.reduce((sum,p)=>sum+p.price,0))}</strong></div>${btn('checkout','ดำเนินการชำระเงินจำลอง')}`:'<p>ตะกร้าว่าง กดกลับเมนูทดลองเพื่อเลือกสินค้า</p>'}`);}
  function checkout(){const items=state().cart.map(id=>state().products.find(p=>p.id===id)).filter(Boolean);if(!items.length)return cart();const key=crypto.randomUUID();form('ยืนยันคำสั่งซื้อ · ทดลอง',`${note}<p>${items.map(p=>`${esc(p.title)} · ${money(p.price)}`).join('<br>')}</p><div class="cart-total"><span>ยอดรวมเบื้องต้น</span><strong>${money(items.reduce((sum,p)=>sum+p.price,0))}</strong></div><p>นัดรับสินค้า · ไม่มีค่าจัดส่ง · ระบบตรวจยอดอีกครั้งก่อนสร้างคำสั่งซื้อ</p>`,'สร้างคำสั่งซื้อและจ่ายเงินจำลอง',async()=>{const result=await send('/orders',{requestKey:key});payment(result.orderId);});}
  function steps(status){const sequence=['awaiting_payment','paid_demo','preparing','ready','completed'];const index=sequence.indexOf(status);return `<ol class="teaching-steps">${['สั่งซื้อ','จ่ายจำลอง','เตรียมสินค้า','พร้อมรับ','รับแล้ว'].map((label,i)=>`<li class="${i<=index?'done':''}">${label}</li>`).join('')}</ol>`;}
@@ -45,7 +61,7 @@ export function createMainDemoUI({getState,request,openModal:display,form:displa
  async function sell(){await role('seller');form('ลงขายสินค้า · ทดลอง',note+'<label>ชื่อสินค้า<input name="title" required maxlength="90"></label><label>รายละเอียด<textarea name="description" required minlength="10" maxlength="1500"></textarea></label><label>หมวดหมู่<select name="category">'+state().categories.filter(c=>c.id!=='all').map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')+'</select></label><label>สภาพ<select name="condition"><option>สภาพดีมาก</option><option>เหมือนใหม่</option><option>สภาพดี</option><option>มีตำหนิ</option></select></label><label>ราคา (บาท)<input name="price" type="number" min="1" max="10000000" required></label><label>พื้นที่สมมติ<input name="location" value="กรุงเทพฯ (สาธิต)" required maxlength="120"></label><label>ภาพจากคลังสาธิต<select name="image">'+Object.keys(state().images).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('')+'</select></label>','ลงขายจำลอง',async f=>{const b=Object.fromEntries(f);b.price=Number(b.price);await send('/products',b);await browse();toast('ลงขายแล้ว เลือกสินค้าเพื่อทดลองซื้อได้เลย');});}
  async function listings(){await role('seller');const active=state().products,deleted=state().deletedProducts||[];openModal('สินค้าของฉัน · ทดลอง',`${note}<p>ลบสินค้าที่พร้อมขายออกจากหน้าร้านได้ โดยกู้คืนได้จากรายการด้านล่าง สินค้าที่ถูกจองหรือขายแล้วจะลบไม่ได้</p>${active.map(p=>`<article class="order-card"><div class="cart-row"><img src="${esc(photo(p))}" alt="${esc(p.title)}"><div><h3>${esc(p.title)}</h3><strong>${money(p.price)}</strong><p>${p.status==='active'?'พร้อมขาย':p.status==='sold'?'ขายแล้ว':'มีการจอง / ซื้อแล้ว'}</p></div></div>${p.status==='active'?btn('delete','ลบสินค้า',p.id):'<p>เก็บไว้เป็นประวัติการซื้อขาย</p>'}</article>`).join('')}<h3>สินค้าที่ลบแล้ว (${deleted.length})</h3>${deleted.map(p=>`<article class="order-card"><strong>${esc(p.title)}</strong><p>${money(p.price)}</p>${btn('restore','กู้คืนสินค้า',p.id)}</article>`).join('')||'<p>ยังไม่มีสินค้าที่ลบ</p>'}`);}
  function deleteProduct(id){const p=state().products.find(p=>p.id===id);if(!p||p.status!=='active')return;form('ยืนยันลบสินค้า',`<h3>${esc(p.title)}</h3><p>${money(p.price)}</p><div class="notice">สินค้าจะถูกซ่อนจากหน้าร้านและนำออกจากตะกร้า กู้คืนได้ในสินค้าของฉัน → สินค้าที่ลบแล้ว</div><label><input type="checkbox" required> ยืนยันลบสินค้านี้ออกจากหน้าร้าน</label>`,'ยืนยันลบสินค้า',async()=>{await send('/products/'+encodeURIComponent(id),{},'DELETE');await listings();toast('ลบสินค้าออกจากหน้าร้านแล้ว');});}
- function reset(){form('เริ่มสาธิตใหม่',note+'<label><input type="checkbox" required> ล้างเฉพาะข้อมูลทดลองของเบราว์เซอร์นี้และเริ่มใหม่</label>','เริ่มสาธิตใหม่',async()=>{await send('/reset');account();toast('เริ่มชุดสาธิตใหม่แล้ว');});}
+ function reset(){form('เริ่มสาธิตใหม่',note+'<label><input type="checkbox" required> ล้างเฉพาะข้อมูลทดลองของเบราว์เซอร์นี้และเริ่มใหม่</label>','เริ่มสาธิตใหม่',async()=>{await send('/reset');chats.clear();account();toast('เริ่มชุดสาธิตใหม่แล้ว');});}
  async function handle(action,id,itemId){
   if(!state().demo)return;
   if(action==='browse')return browse();
@@ -60,7 +76,15 @@ export function createMainDemoUI({getState,request,openModal:display,form:displa
    return;
   }
   if(action==='listings')return listings();if(action==='delete')return deleteProduct(id);if(action==='restore'){await send('/products/'+encodeURIComponent(id)+'/restore');await listings();toast('กู้คืนสินค้าแล้ว');return;}if(action==='account')return account();if(action==='cart')return cart();if(action==='checkout')return checkout();if(action==='orders')return orders();if(action==='sales')return orders(true);if(action==='sell')return sell();if(action==='pay')return payment(id);if(action==='receipt')return receipt(id);if(action==='reset')return reset();
-  if(action==='add'){await role('buyer');await send('/cart/'+encodeURIComponent(id),{},'PUT');return cart();}
+  if(action==='chat')return trialRoom(id);
+  if(action==='add'){
+   const button=document.querySelector('[data-teach="add"]');
+   await role('buyer');
+   await send('/cart/'+encodeURIComponent(id),{},'PUT');
+   if(!button?.isConnected)return;
+   await animateCart(button,document.querySelector('.detail-image'),document.querySelector('[data-teach="cart"]'));
+   if(button.isConnected)return cart();
+  }
   if(action==='remove'){await send('/cart/'+encodeURIComponent(id),{},'DELETE');return cart();}
   if(action==='paid'||action==='decline'){
    const method=document.querySelector('#main-demo-method').value;await send('/orders/'+encodeURIComponent(id)+'/pay',{method,outcome:action==='paid'?'success':'declined',requestKey:crypto.randomUUID()});

@@ -1,0 +1,25 @@
+begin;
+create function pg_temp.chat_claim(uid uuid) returns void language plpgsql as $$begin perform set_config('request.jwt.claims',jsonb_build_object('sub',uid,'role','authenticated','aal','aal1')::text,true);end$$;
+create function pg_temp.chat_assert(ok boolean,label text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'REVIEW ASSERT: %',label;end if;end$$;
+insert into auth.users(id,email,email_confirmed_at) values('95000000-1000-4000-8000-000000000001','review-seller@example.invalid',now()),('95000000-1000-4000-8000-000000000002','review-buyer@example.invalid',now()),('95000000-1000-4000-8000-000000000003','review-other@example.invalid',now());
+do $$declare seller uuid:='95000000-1000-4000-8000-000000000001';buyer uuid:='95000000-1000-4000-8000-000000000002';otherid uuid:='95000000-1000-4000-8000-000000000003';sid uuid;pid uuid;oid uuid;sampleid uuid;pic text;state jsonb;item jsonb;begin
+ perform pg_temp.chat_claim(seller);perform public.th_api('snapshot');perform pg_temp.chat_claim(buyer);perform public.th_api('snapshot');perform pg_temp.chat_claim(otherid);perform public.th_api('snapshot');
+ select id into sid from public.th_shops where user_id=seller;update public.th_shops set status='verified' where id=sid;
+ pic:=seller::text||'/95000000-1000-4000-8000-000000000099.png';insert into public.th_uploads(path,user_id) values(pic,seller);
+ insert into public.th_products(shop_id,title,description,category,condition,location,image_path,price,mode) values(sid,'Review test product','Review security test item','home','สภาพดี','Bangkok',pic,100,'fixed') returning id into pid;
+ perform pg_temp.chat_claim(buyer);
+ item:=jsonb_build_object('productId',pid,'requestId',gen_random_uuid(),'text','ยังอยู่ไหม');
+ perform public.th_api('chat_send',item);
+ state:=public.th_api('chat_send',item);
+ perform pg_temp.chat_assert(jsonb_array_length(state->'messages')=1,'retry');
+ perform pg_temp.chat_claim(otherid);
+ perform pg_temp.chat_assert(public.th_api('chat_inbox')->'threads'='[]'::jsonb,'private inbox');
+ begin perform public.th_api('chat_read',item||jsonb_build_object('buyerId',buyer));
+ raise exception 'unrelated reader';exception when sqlstate 'PT403' then null;end;
+ perform pg_temp.chat_claim(seller);
+ perform pg_temp.chat_assert(public.th_api('chat_inbox')#>>'{threads,0,last}'='ยังอยู่ไหม','seller inbox');
+ perform public.th_api('chat_send',jsonb_build_object('productId',pid,'buyerId',buyer,'requestId',gen_random_uuid(),'text','ยังอยู่ครับ'));
+ perform pg_temp.chat_claim(buyer);
+ perform pg_temp.chat_assert(public.th_api('chat_read',item)#>>'{messages,1,text}'='ยังอยู่ครับ','reply');
+end $$;
+rollback;
