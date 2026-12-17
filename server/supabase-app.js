@@ -183,8 +183,8 @@ export function createSupabaseApplication({url,publishableKey,origin='http://loc
     }else if(paymentRoute){
      if(req.method!=='POST')fail(405,'วิธีทำรายการไม่ถูกต้อง');
      if(!uuid.test(paymentRoute[1]))fail(400,'รหัสคำสั่งซื้อไม่ถูกต้อง');
-     const b=await read(req);if(Object.keys(b).some(k=>!['method','outcome','requestKey'].includes(k)))fail(400,'ส่งเฉพาะวิธีจ่ายและผลจำลอง ห้ามส่งยอดเงินหรือข้อมูลบัตรจริง');
-     action='pay';payload={orderId:paymentRoute[1],method:choice(b.method,['qr_demo','card_demo'],'วิธีชำระจำลอง'),outcome:choice(b.outcome,['success','declined'],'ผลชำระจำลอง'),requestKey:string(b.requestKey,'รหัสคำขอ',{min:10,max:100})};
+     const b=await read(req);if(Object.keys(b).some(k=>!['method','outcome','requestKey'].includes(k)))fail(400,'ส่งเฉพาะวิธีจ่ายและผลการชำระเงิน ห้ามส่งยอดเงินหรือข้อมูลบัตรจริง');
+     action='pay';payload={orderId:paymentRoute[1],method:choice(b.method,['qr_demo','card_demo'],'วิธีชำระ'),outcome:choice(b.outcome,['success','declined'],'ผลชำระ'),requestKey:string(b.requestKey,'รหัสคำขอ',{min:10,max:100})};
      limit('payment:'+user.id,30,60000);
     }else if(pickupRoute){
      const [,orderId,shopId,operation]=pickupRoute;

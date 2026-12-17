@@ -116,7 +116,7 @@ export function createPresentationApplication({origin='http://localhost:4173',pr
     const id=route.split('/')[4],action=route.split('/')[5];requireRole(s,action==='fulfill'?'seller':'buyer');const b=await body(req);
     transaction(()=>{const o=ownOrder(s,id);
      if(action==='pay'){
-      validate(b,['method','outcome','requestKey']);const method=choice(b.method,['qr_demo','card_demo'],'วิธีจ่ายจำลอง'),outcome=choice(b.outcome,['success','declined'],'ผลจำลอง'),key=requestKey(b.requestKey),fingerprint=hash(JSON.stringify({orderId:id,method,outcome}));
+      validate(b,['method','outcome','requestKey']);const method=choice(b.method,['qr_demo','card_demo'],'วิธีจ่าย'),outcome=choice(b.outcome,['success','declined'],'ผลการชำระเงิน'),key=requestKey(b.requestKey),fingerprint=hash(JSON.stringify({orderId:id,method,outcome}));
       const previous=one('SELECT * FROM demo_payments WHERE session_id=? AND request_key=?',s.id,key);if(previous){if(previous.payload_hash!==fingerprint)fail(409,'รหัสคำขอเดโมถูกใช้กับรายการอื่นแล้ว');return;}
       if(o.status!=='awaiting_payment')fail(409,'คำสั่งซื้อเดโมไม่อยู่ระหว่างรอจ่าย');if(one('SELECT count(*) AS n FROM demo_payments WHERE order_id=?',id).n>=20)fail(429,'ลองจ่ายเดโมบ่อยเกินไป');
       run('INSERT INTO demo_payments VALUES(?,?,?,?,?,?,?,?,?)',randomUUID(),s.id,id,o.total,method,outcome,key,fingerprint,clock());

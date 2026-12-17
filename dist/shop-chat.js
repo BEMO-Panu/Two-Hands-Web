@@ -53,10 +53,10 @@ export function createShopChat({api,openModal,esc,requireUser}) {
       <button class="text-button" id="chat-back">← ${trial?(trial.backLabel||'เมนูทดลอง'):'กล่องข้อความ'}</button>
 
       ${trial?'<button class="button outline" id="chat-switch">สลับบทบาท</button>':''}
-      <strong>${esc(title)}${trial?.backLabel?'<small class="sample-chat-note">ร้านจำลอง · สลับบทบาทเพื่อตอบเอง ข้อความหายเมื่อโหลดหน้าใหม่</small>':''}</strong>
+      <strong>${esc(title)}${trial?.backLabel?'<small class="sample-chat-note">ร้านตัวอย่าง · สลับบทบาทเพื่อตอบเอง ข้อความหายเมื่อโหลดหน้าใหม่</small>':''}</strong>
       <div class="chat-log" role="log" aria-live="polite">กำลังโหลด…</div>
       <form class="chat-compose"><textarea rows="2" maxlength="2000" required aria-label="ข้อความ" placeholder="พิมพ์ข้อความ…"></textarea><button class="button primary">ส่ง</button></form>
-      <small role="alert"></small></section>`,trial?'บทสนทนาจำลอง':'TWO-HANDS · แชทส่วนตัว');
+      <small role="alert"></small></section>`,trial?'แชททดลอง':'TWO-HANDS · แชทส่วนตัว');
     const panel=document.querySelector('.chat-room');
     const log=panel.querySelector('.chat-log'),form=panel.querySelector('form'),input=form.querySelector('textarea'),error=panel.querySelector('small');
     panel.querySelector('#chat-back').onclick=trial?trial.back:inbox;
