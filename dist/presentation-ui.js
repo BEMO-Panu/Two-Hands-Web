@@ -4,8 +4,8 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
  const state=()=>getState();
  const names={awaiting_payment:'รอชำระเงินจำลอง',paid_demo:'ชำระเงินจำลองแล้ว',preparing:'ร้านกำลังเตรียมสินค้า',ready:'พร้อมรับสินค้า',completed:'รับสินค้าสำเร็จ',cancelled:'ยกเลิกแล้ว'};
  const btn=(action,label,id='',extra='')=>`<button type="button" class="button outline" data-teach="${action}" data-id="${esc(id)}" ${extra}>${label}</button>`;
- const note='<p class="trial-note">ชุดทดลองส่วนตัว · ใช้ข้อมูลสมมติเท่านั้น ไม่มีการรับเงินจริง</p>';
- const back=btn('account','← เมนูทดลอง');
+ const note='<p class="trial-note">ข้อมูลสมมติ · ไม่มีการรับเงินจริง</p>';
+ const back='<button type="button" class="trial-back" data-teach="account">← เมนูทดลอง</button>';
  const openModal=(title,html)=>display(title,back+html,'TWO-HANDS · ทดลองซื้อขาย');
  const form=(title,html,submit,handler)=>displayForm(title,html,submit,handler,back);
  async function send(path,body={},method='POST'){if(!state().demo)throw Error('กรุณาเปิดโหมด Demo ก่อน');const result=await request('/demo'+path,method,body);return result;}
@@ -14,11 +14,11 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
   display('ลองซื้อขายใน 2 บทบาท',`
    <p>เริ่มจากลงขายของหนึ่งชิ้น แล้วลองซื้อสินค้านั้น หรือเลือกจากสินค้าที่เตรียมไว้ได้เลย</p>
    <div class="trial-roles">
-    <section><h3>ผู้ขาย</h3><p>ลงประกาศและเตรียมของให้ผู้ซื้อ</p>
+    <section><h3><span data-icon="box"></span>ผู้ขาย</h3><p>ลงประกาศและเตรียมของให้ผู้ซื้อ</p>
       ${btn('sell','ลงขายสินค้า')}${btn('sales','ดูรายการขาย')}${btn('listings','จัดการสินค้า')}</section>
-    <section><h3>ผู้ซื้อ</h3><p>สั่งซื้อ จ่ายจำลอง รับของและให้ดาว</p>
+    <section><h3><span data-icon="bag"></span>ผู้ซื้อ</h3><p>สั่งซื้อ จ่ายจำลอง รับของและให้ดาว</p>
       ${btn('browse','เลือกซื้อสินค้า')}${btn('cart','ตะกร้า ('+state().cart.length+')')}${btn('orders','ดูคำสั่งซื้อ')}</section>
-   </div>${note}<p>ข้อมูลแยกตามเบราว์เซอร์ เก็บได้สูงสุด 24 ชั่วโมงหรือจนกว่าเซิร์ฟเวอร์จะเริ่มใหม่</p>
+   </div><p class="trial-note">ไม่มีการรับเงินจริง · เก็บข้อมูลในชุดทดลองนี้สูงสุด 24 ชั่วโมงหรือจนกว่าเซิร์ฟเวอร์จะเริ่มใหม่</p>
    ${[...chats.keys()].map(id=>btn('chat','แชท · '+(state().products.find(p=>p.id===id)?.title||'สินค้า'),id)).join('')}
    ${btn('reset','เริ่มทดลองใหม่')}`,'TWO-HANDS · ทดลองซื้อขาย');
  }
@@ -51,11 +51,22 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
    }
   }});
  }
- function product(id){const p=state().products.find(p=>p.id===id);if(!p)return;openModal(p.title,`<div class="detail-layout"><img class="detail-image" src="${esc(photo(p))}" alt="${esc(p.title)}"><div><span class="status-pill pending">สินค้าจำลอง</span><p>${esc(p.description)}</p><p>${esc(p.location)} · ${esc(p.condition)}</p><strong class="detail-price">${money(p.price)}</strong>${note}${p.status==='active'?btn('add','เพิ่มลงตะกร้า',p.id):'<p>สินค้านี้ถูกจองหรือขายแล้วในชุดทดลองนี้</p>'}${btn('cart','เปิดตะกร้า')}${btn('chat','แชทกับร้านค้า',id)}</div></div>`);}
+ function product(id){const p=state().products.find(p=>p.id===id);if(!p)return;openModal(p.title,`<div class="detail-layout"><img class="detail-image" src="${esc(photo(p))}" alt="${esc(p.title)}"><div><span class="status-pill pending">สินค้าจำลอง</span><p>${esc(p.description)}</p><p>${esc(p.location)} · ${esc(p.condition)}</p><strong class="detail-price">${money(p.price)}</strong>${note}<div class="trial-actions">${p.status==='active'?(state().cart.includes(id)?'':btn('add','เพิ่มลงตะกร้า',p.id)):'<p>สินค้านี้ถูกจองหรือขายแล้วในชุดทดลองนี้</p>'}${btn('cart','เปิดตะกร้า')}${btn('chat','แชทกับร้านค้า',id)}</div></div></div>`);}
  async function cart(){await role('buyer');const items=state().cart.map(id=>state().products.find(p=>p.id===id)).filter(Boolean);openModal('ตะกร้าของคุณ · ทดลอง',`${note}${items.map(p=>`<div class="cart-row"><img src="${esc(photo(p))}" alt="${esc(p.title)}"><div><h3>${esc(p.title)}</h3><strong>${money(p.price)}</strong></div>${btn('remove','ลบ',p.id)}</div>`).join('')}${items.length?`<div class="cart-total"><span>ยอดสินค้า</span><strong>${money(items.reduce((sum,p)=>sum+p.price,0))}</strong></div>${btn('checkout','ดำเนินการชำระเงินจำลอง')}`:'<p>ตะกร้าว่าง กดกลับเมนูทดลองเพื่อเลือกสินค้า</p>'}`);}
  function checkout(){const items=state().cart.map(id=>state().products.find(p=>p.id===id)).filter(Boolean);if(!items.length)return cart();const key=crypto.randomUUID();form('ยืนยันคำสั่งซื้อ · ทดลอง',`${note}<p>${items.map(p=>`${esc(p.title)} · ${money(p.price)}`).join('<br>')}</p><div class="cart-total"><span>ยอดรวมเบื้องต้น</span><strong>${money(items.reduce((sum,p)=>sum+p.price,0))}</strong></div><p>นัดรับสินค้า · ไม่มีค่าจัดส่ง · ระบบตรวจยอดอีกครั้งก่อนสร้างคำสั่งซื้อ</p>`,'สร้างคำสั่งซื้อและจ่ายเงินจำลอง',async()=>{const result=await send('/orders',{requestKey:key});payment(result.orderId);});}
  function steps(status){const sequence=['awaiting_payment','paid_demo','preparing','ready','completed'];const index=sequence.indexOf(status);return `<ol class="teaching-steps">${['สั่งซื้อ','จ่ายจำลอง','เตรียมสินค้า','พร้อมรับ','รับแล้ว'].map((label,i)=>`<li class="${i<=index?'done':''}">${label}</li>`).join('')}</ol>`;}
- async function orders(sales=false){await role(sales?'seller':'buyer');const list=sales?state().sales:state().orders;openModal(sales?'รายการขายของร้าน · ทดลอง':'คำสั่งซื้อของฉัน · ทดลอง',`${note}<p>${sales?'เมื่อผู้ซื้อจ่ายจำลองแล้ว ให้ร้านเตรียมสินค้าและแจ้งพร้อมรับ':'หลังจ่ายเงินจำลอง สลับเป็นผู้ขายเพื่อเตรียมสินค้า แล้วกลับมายืนยันรับ'}</p>${list.map(o=>`<article class="order-card"><span class="status-pill pending">${esc(names[o.status]||o.status)}</span><p class="teaching-id">คำสั่งซื้อ ${esc(o.id)}</p>${steps(o.status)}<p>${o.items.map(i=>`${esc(i.title)} · ${money(i.price)}`).join('<br>')}</p><div class="cart-total"><span>ยอดรวม</span><strong>${money(o.total)}</strong></div><div class="row-actions">${!sales&&o.status==='awaiting_payment'?btn('pay','ชำระเงินจำลอง',o.id)+btn('cancel','ยกเลิก',o.id):''}${sales&&o.status==='paid_demo'?btn('prepare','เริ่มเตรียมสินค้า',o.id):''}${sales&&o.status==='preparing'?btn('ready','แจ้งพร้อมรับสินค้า',o.id):''}${!sales&&o.status==='ready'?btn('receive','ยืนยันรับสินค้าจำลอง',o.id):''}${o.status==='completed'&&!sales?feedback(o):''}${o.receiptId?btn('receipt','ดูใบยืนยันจำลอง',o.id):''}</div></article>`).join('')||'<p>ยังไม่มีรายการ เลือกสินค้าจากเมนูทดลอง</p>'}<div class="row-actions">${btn(sales?'orders':'sales',sales?'สลับไปดูฝั่งผู้ซื้อ':'สลับไปดูฝั่งผู้ขาย')}</div>`);}
+ async function orders(sales=false){await role(sales?'seller':'buyer');const list=sales?state().sales:state().orders;const tabs=`<div class="trial-tabs" role="group" aria-label="มุมมองคำสั่งซื้อ">
+    ${btn('orders','คำสั่งซื้อของฉัน','','aria-pressed="'+!sales+'"')}
+    ${btn('sales','รายการขาย','','aria-pressed="'+sales+'"')}
+  </div>`;
+  const empty=`<section class="trial-empty">
+    <span data-icon="${sales?'box':'bag'}"></span>
+    <h3>${sales?'ยังไม่มีรายการขาย':'ยังไม่มีคำสั่งซื้อ'}</h3>
+    <p>${sales?'ลงขายสินค้า แล้วสลับเป็นผู้ซื้อเพื่อสั่งซื้อสินค้าของคุณ':'เลือกสินค้าที่ชอบแล้วลองสั่งซื้อได้เลย'}</p>
+    ${sales?btn('sell','ลงขายสินค้า'):btn('browse','เลือกซื้อสินค้า')}
+  </section>`;
+  openModal('คำสั่งซื้อและการขาย',`${tabs}${list.length?`<p class="trial-guide">${sales?'เมื่อผู้ซื้อจ่ายเงินจำลองแล้ว ให้เตรียมสินค้าและแจ้งพร้อมรับ':'หลังจ่ายเงินจำลอง ไปที่รายการขายเพื่อเตรียมสินค้า แล้วกลับมายืนยันรับ'}</p>`:''}
+  ${list.map(o=>`<article class="order-card"><span class="status-pill pending">${esc(names[o.status]||o.status)}</span><p class="teaching-id">คำสั่งซื้อ ${esc(o.id)}</p>${steps(o.status)}<p>${o.items.map(i=>`${esc(i.title)} · ${money(i.price)}`).join('<br>')}</p><div class="cart-total"><span>ยอดรวม</span><strong>${money(o.total)}</strong></div><div class="row-actions">${!sales&&o.status==='awaiting_payment'?btn('pay','ชำระเงินจำลอง',o.id)+btn('cancel','ยกเลิก',o.id):''}${sales&&o.status==='paid_demo'?btn('prepare','เริ่มเตรียมสินค้า',o.id):''}${sales&&o.status==='preparing'?btn('ready','แจ้งพร้อมรับสินค้า',o.id):''}${!sales&&o.status==='ready'?btn('receive','ยืนยันรับสินค้าจำลอง',o.id):''}${o.status==='completed'&&!sales?feedback(o):''}${o.receiptId?btn('receipt','ดูใบยืนยันจำลอง',o.id):''}</div></article>`).join('')||empty}${note}`);}
  function payment(id){const o=state().orders.find(o=>o.id===id);if(!o)return;openModal('ชำระเงินจำลอง',`${note}<div class="teaching-payment"><strong>DEMO PAYMENT</strong><p>ไม่มี QR ที่โอนเงินจริงได้</p></div><div class="cart-total"><span>ยอดชำระจำลอง</span><strong>${money(o.total)}</strong></div><label class="teaching-method">วิธีชำระ<select id="main-demo-method"><option value="qr_demo">QR จำลอง</option><option value="card_demo">บัตรจำลอง · ไม่กรอกข้อมูลบัตร</option></select></label><p id="main-demo-pay-error" class="form-error" role="alert"></p><div class="row-actions">${btn('paid','จำลองชำระสำเร็จ',id)}${btn('decline','จำลองชำระไม่ผ่าน',id)}</div>`);}
  function receipt(id){const r=state().receipts.find(r=>r.orderId===id),o=state().orders.find(o=>o.id===id);if(!r||!o)return;openModal('ใบยืนยันการชำระเงินจำลอง',`<article class="teaching-receipt"><span class="status-pill pending">DEMO · ไม่ใช่ใบกำกับภาษี</span><h3>Two-Hands</h3><p class="teaching-id">คำสั่งซื้อ ${esc(id)}<br>เลขอ้างอิง ${esc(r.id)}</p><p>${esc(new Date(r.at).toLocaleString('th-TH'))}<br>${r.method==='card_demo'?'บัตรจำลอง':'QR จำลอง'}</p><p>${o.items.map(i=>`${esc(i.title)} · ${money(i.price)}`).join('<br>')}</p><div class="cart-total"><span>ยอดชำระจำลอง</span><strong>${money(r.total)}</strong></div><p>ไม่มีการรับหรือโอนเงินจริง ไม่ใช่หลักฐานชำระเงินจริงหรือใบกำกับภาษี</p></article><div class="row-actions">${btn('orders','คำสั่งซื้อของฉัน')}${btn('sales','ให้ร้านเตรียมสินค้า')}</div>`);}
  async function sell(){await role('seller');form('ลงขายสินค้า · ทดลอง',note+'<label>ชื่อสินค้า<input name="title" required maxlength="90"></label><label>รายละเอียด<textarea name="description" required minlength="10" maxlength="1500"></textarea></label><label>หมวดหมู่<select name="category">'+state().categories.filter(c=>c.id!=='all').map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')+'</select></label><label>สภาพ<select name="condition"><option>สภาพดีมาก</option><option>เหมือนใหม่</option><option>สภาพดี</option><option>มีตำหนิ</option></select></label><label>ราคา (บาท)<input name="price" type="number" min="1" max="10000000" required></label><label>พื้นที่สมมติ<input name="location" value="กรุงเทพฯ (สาธิต)" required maxlength="120"></label><label>ภาพจากคลังสาธิต<select name="image">'+Object.keys(state().images).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('')+'</select></label>','ลงขายจำลอง',async f=>{const b=Object.fromEntries(f);b.price=Number(b.price);await send('/products',b);await browse();toast('ลงขายแล้ว เลือกสินค้าเพื่อทดลองซื้อได้เลย');});}
@@ -81,9 +92,9 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
    const button=document.querySelector('[data-teach="add"]');
    await role('buyer');
    await send('/cart/'+encodeURIComponent(id),{},'PUT');
-   if(!button?.isConnected)return;
+   if(!button?.closest('dialog[open]'))return;
    await animateCart(button,document.querySelector('.detail-image'),document.querySelector('[data-teach="cart"]'));
-   if(button.isConnected)return cart();
+   if(button.closest('dialog[open]'))return cart();
   }
   if(action==='remove'){await send('/cart/'+encodeURIComponent(id),{},'DELETE');return cart();}
   if(action==='paid'||action==='decline'){
