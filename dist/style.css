@@ -158,3 +158,37 @@
  .trial-roles section {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
  #modal-body .trial-roles .button {padding-inline:4px}
 }
+
+/* Chat entry points */
+#account-nav>span:first-child {display:none}
+#chat-nav,.trial-chat {display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#e2ecdf;color:var(--green);border-radius:24px;font-size:13px;font-weight:600;padding:0 13px;height:40px;width:auto;white-space:nowrap}
+#chat-nav:hover,.trial-chat:hover {background:#cfe2cf}
+#chat-nav span:first-child,.trial-chat span {display:flex}
+.trial-chat {margin-left:auto;height:36px}
+.chat-entry {display:grid;justify-items:center;text-align:center;gap:12px;padding:6px 0}
+.chat-entry>svg {width:34px;height:34px;color:var(--green)}
+.chat-entry p {margin:0 0 6px}
+.chat-entry small,.chat-pick small {color:#516556}
+.chat-entry .button {width:min(100%,320px);min-width:0}
+.chat-pick {display:grid;width:100%;grid-template-columns:56px minmax(0,1fr) 24px;align-items:center;gap:14px;text-align:left;padding:12px 6px;border-bottom:1px solid var(--line);color:var(--green);overflow-wrap:anywhere}
+.chat-pick:hover {background:#edf1e8}
+.chat-pick img {width:56px;height:56px;border-radius:9px;object-fit:cover}
+.chat-pick small {display:block;margin-top:4px}
+.chat-open {gap:8px}
+@media(max-width:640px){
+ .header-inner {padding-inline:12px;column-gap:6px}
+ .header-actions {gap:3px}
+ .header-actions>.icon-btn,#chat-nav,#account-nav,.header-actions .sell-btn {width:36px;height:38px;min-width:0;padding:0;display:grid;place-items:center}
+ #chat-nav>span:last-child,#account-label,.header-actions .sell-btn>span:last-child {display:none}
+ #account-nav>span:first-child {display:flex}
+ .header-actions .sell-btn svg {width:17px}
+ .header-inner .brand {font-size:22px}
+ .header-inner .brand .brand-mark {width:30px;height:32px}
+}
+@media(max-width:365px){
+ .header-inner {padding-inline:8px;column-gap:3px}
+ .header-actions {gap:2px}
+ .header-actions>.icon-btn,#chat-nav,#account-nav,.header-actions .sell-btn {width:32px;height:35px}
+ .header-inner .brand {font-size:20px}
+ .header-inner .brand .brand-mark {width:26px;margin-right:3px}
+}

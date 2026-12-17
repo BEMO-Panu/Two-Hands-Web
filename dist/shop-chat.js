@@ -30,7 +30,7 @@ export function createShopChat({api,openModal,esc,requireUser}) {
   const when = at => new Date(at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   function inbox(){
     if(!requireUser())return;
-    openModal('กล่องข้อความ','<div id="chat-list">กำลังโหลด…</div>');
+    openModal('กล่องข้อความ','<button class="button primary" data-action="chat-new"><span data-icon="chat"></span>เริ่มแชทใหม่</button><div id="chat-list">กำลังโหลด…</div>');
     const list=document.querySelector('#chat-list');
     async function refresh(){
       try{
@@ -38,7 +38,7 @@ export function createShopChat({api,openModal,esc,requireUser}) {
         if(!list.isConnected)return;
         const html=threads.map(t=>`<button class="chat-thread" type="button">
           <strong>${esc(t.name)} · ${esc(t.title)}</strong><time>${when(t.at)}</time>
-          <span>${t.mine?'คุณ · ':''}${esc(t.last)}</span></button>`).join('')||'<p>ยังไม่มีข้อความ เปิดสินค้าที่สนใจแล้วกด “แชทกับร้านค้า” เพื่อเริ่มคุย</p>';
+          <span>${t.mine?'คุณ · ':''}${esc(t.last)}</span></button>`).join('')||'<p>ยังไม่มีข้อความ กด “เริ่มแชทใหม่” แล้วเลือกสินค้าที่สนใจ</p>';
         if(list.innerHTML!==html)list.innerHTML=html;
         list.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>room(threads[i]));
       }catch(err){list.textContent=err.message;}

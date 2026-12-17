@@ -16,7 +16,7 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
    <div class="trial-roles">
     <section><h3><span data-icon="box"></span>ผู้ขาย</h3><p>ลงประกาศและเตรียมของให้ผู้ซื้อ</p>
       ${btn('sell','ลงขายสินค้า')}${btn('sales','ดูรายการขาย')}${btn('listings','จัดการสินค้า')}</section>
-    <section><h3><span data-icon="bag"></span>ผู้ซื้อ</h3><p>สั่งซื้อ จ่ายจำลอง รับของและให้ดาว</p>
+    <section><h3><span data-icon="bag"></span>ผู้ซื้อ<button type="button" class="trial-chat" data-teach="chat-picker"><span data-icon="chat"></span>แชท</button></h3><p>สั่งซื้อ จ่ายจำลอง รับของและให้ดาว</p>
       ${btn('browse','เลือกซื้อสินค้า')}${btn('cart','ตะกร้า ('+state().cart.length+')')}${btn('orders','ดูคำสั่งซื้อ')}</section>
    </div><p class="trial-note">ไม่มีการรับเงินจริง · เก็บข้อมูลในชุดทดลองนี้สูงสุด 24 ชั่วโมงหรือจนกว่าเซิร์ฟเวอร์จะเริ่มใหม่</p>
    ${[...chats.keys()].map(id=>btn('chat','แชท · '+(state().products.find(p=>p.id===id)?.title||'สินค้า'),id)).join('')}
@@ -37,6 +37,15 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
   }).join('');
  }
  const chats=new Map();
+ function chatPicker(){
+  const items=state().products.filter(p=>p.status==='active'||chats.has(p.id));
+  items.sort((a,b)=>Number(chats.has(b.id))-Number(chats.has(a.id)));
+  openModal('เลือกสินค้าเพื่อทดลองแชท',note+items.map(p=>
+   `<button type="button" class="chat-pick" data-teach="chat" data-id="${esc(p.id)}">
+    <img loading="lazy" src="${esc(photo(p))}" alt=""><span><strong>${esc(p.title)}</strong>
+    <small>${chats.has(p.id)?'คุยต่อ':money(p.price)}</small></span><span data-icon="chat"></span></button>`).join('')+
+   (items.length?'':'<p>ยังไม่มีสินค้าให้ทดลองแชท</p>'));
+ }
  function trialRoom(id,side='buyer'){
   const p=state().products.find(item=>item.id===id);
   if(!p)return account();
@@ -87,6 +96,7 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
    return;
   }
   if(action==='listings')return listings();if(action==='delete')return deleteProduct(id);if(action==='restore'){await send('/products/'+encodeURIComponent(id)+'/restore');await listings();toast('กู้คืนสินค้าแล้ว');return;}if(action==='account')return account();if(action==='cart')return cart();if(action==='checkout')return checkout();if(action==='orders')return orders();if(action==='sales')return orders(true);if(action==='sell')return sell();if(action==='pay')return payment(id);if(action==='receipt')return receipt(id);if(action==='reset')return reset();
+  if(action==='chat-picker')return chatPicker();
   if(action==='chat')return trialRoom(id);
   if(action==='add'){
    const button=document.querySelector('[data-teach="add"]');
@@ -106,5 +116,5 @@ export function createMainDemoUI({getState,animateCart,chat,request,openModal:di
   if(action==='receive')return form('ยืนยันรับสินค้าจำลอง',note+'<label><input type="checkbox" required> ทดลองยืนยันรับสินค้าจำลองแล้ว</label>','ยืนยันรับจำลอง',async()=>{await send('/orders/'+encodeURIComponent(id)+'/receive');await orders();});
  }
  document.addEventListener('click',async e=>{const el=e.target.closest('[data-teach]');if(!el)return;e.preventDefault();if(el.disabled)return;el.disabled=true;try{await handle(el.dataset.teach,el.dataset.id,el.dataset.item);}catch(error){toast(error.message);}finally{el.disabled=false;}});
- return {account,product,cart,checkout,listings,orders:()=>orders(),sales:()=>orders(true),sell,reset};
+ return {account,chatPicker,product,cart,checkout,listings,orders:()=>orders(),sales:()=>orders(true),sell,reset};
 }
