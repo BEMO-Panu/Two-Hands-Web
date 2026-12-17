@@ -192,3 +192,14 @@
  .header-inner .brand {font-size:20px}
  .header-inner .brand .brand-mark {width:26px;margin-right:3px}
 }
+
+#pickup-fields {padding:16px;gap:14px;background:#edf2ea;border:1px solid #d7e1d4;border-radius:12px;min-width:0}
+#pickup-fields label,.pickup-when>* {min-width:0}
+#pickup-fields input {display:block;width:100%;min-width:0;max-width:100%;font-size:16px;background:white}
+#pickup-fields small,.chat-room .sample-chat-note {display:block;font-weight:400;color:#4c6254;font-size:12px;line-height:1.65}
+.pickup-when {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
+.pickup-summary,.payment-receipt .pickup-summary {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;text-align:left;margin:12px 0;padding:12px;border-radius:9px;background:#edf2ea;color:var(--green);font-size:14px}
+.pickup-summary dd,.payment-receipt .pickup-summary dd {margin:0;text-align:left;overflow-wrap:anywhere}
+.pickup-summary dt {font-weight:600}
+.detail-copy .chat-open {min-width:0;gap:8px;font-size:14px;margin-bottom:10px}
+@media(max-width:520px){.pickup-when {grid-template-columns:minmax(0,1fr)} #pickup-fields {padding:12px}}

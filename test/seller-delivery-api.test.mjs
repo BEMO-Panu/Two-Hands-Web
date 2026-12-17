@@ -117,3 +117,20 @@ test('Shipping and seller profile capabilities require explicit installed databa
   },{snapshot});
  }
 });
+
+test('Pickup proposal survives checkout and edit, rejecting invalid dates and shipping conflicts',async()=>{
+ await fixture(async({base,headers,calls})=>{
+  const pickup={place:'Central gate',at:'2099-12-12T15:00',contact:'Two-Hands'};
+  const post=(path,body)=>fetch(base+path,{method:'POST',headers,body:JSON.stringify(body)});
+  for(const [path,extra] of [[delivery,{}],['/api/orders',{productIds:['p15'],requestKey:'pickup-order-key'}]]){
+   calls.length=0;
+   for(const bad of [{...pickup,at:'2020-01-01T18:00'},{...pickup,at:'2099-02-29T15:30'},{...pickup,place:' '},{...pickup,contact:''}]){
+    assert.equal((await post(path,{...extra,delivery:'pickup',pickup:bad})).status,400);
+   }
+   assert.equal((await post(path,{...extra,...details,pickup})).status,400);
+   assert.equal(rpcCalls(calls).length,0);
+   assert.equal((await post(path,{...extra,delivery:'pickup',pickup})).status,200);
+   assert.deepEqual(JSON.parse(rpcCalls(calls)[0].init.body).payload.pickup,pickup);
+  }
+ });
+});

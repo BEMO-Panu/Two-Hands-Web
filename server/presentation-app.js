@@ -1,3 +1,4 @@
+import {pickupInput} from './pickup.js';
 // Isolated classroom simulation. This module never calls Supabase, payment
 // providers, the live database, or any real account/order implementation.
 import {DatabaseSync} from 'node:sqlite';
@@ -28,6 +29,7 @@ export function createPresentationApplication({origin='http://localhost:4173',pr
  CREATE TRIGGER IF NOT EXISTS demo_receipts_immutable BEFORE UPDATE ON demo_receipts BEGIN SELECT RAISE(ABORT,'Demo receipts are immutable');END;
  CREATE TRIGGER IF NOT EXISTS demo_payments_immutable BEFORE UPDATE ON demo_payments BEGIN SELECT RAISE(ABORT,'Demo payment attempts are immutable');END;
  CREATE TABLE IF NOT EXISTS demo_limits(key TEXT PRIMARY KEY,count INTEGER NOT NULL,expires_at INTEGER NOT NULL);`);
+ if(!db.prepare('PRAGMA table_info(demo_orders)').all().some(c=>c.name==='pickup'))db.exec('ALTER TABLE demo_orders ADD COLUMN pickup TEXT');
  if(!db.prepare('PRAGMA table_info(demo_products)').all().some(c=>c.name==='deleted_at'))db.exec('ALTER TABLE demo_products ADD COLUMN deleted_at INTEGER');
  const one=(sql,...args)=>db.prepare(sql).get(...args),all=(sql,...args)=>db.prepare(sql).all(...args),run=(sql,...args)=>db.prepare(sql).run(...args);
  const transaction=fn=>{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}};
@@ -49,7 +51,7 @@ export function createPresentationApplication({origin='http://localhost:4173',pr
  function ownOrder(s,id){const o=one('SELECT * FROM demo_orders WHERE id=? AND session_id=?',id,s.id);if(!o)fail(404,'ไม่พบคำสั่งซื้อเดโม');return o;}
  function snapshot(s){
   s=one('SELECT * FROM demo_sessions WHERE id=?',s.id);
-  const orders=all('SELECT * FROM demo_orders WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(o=>({id:o.id,status:o.status,total:o.total,items:JSON.parse(o.items),at:o.created_at,updatedAt:o.updated_at,receiptId:one('SELECT id FROM demo_receipts WHERE order_id=? AND session_id=?',o.id,s.id)?.id||null}));
+  const orders=all('SELECT * FROM demo_orders WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(o=>({id:o.id,status:o.status,total:o.total,pickup:JSON.parse(o.pickup||'null'),items:JSON.parse(o.items),at:o.created_at,updatedAt:o.updated_at,receiptId:one('SELECT id FROM demo_receipts WHERE order_id=? AND session_id=?',o.id,s.id)?.id||null}));
   const reviews=all('SELECT r.* FROM demo_reviews r JOIN demo_orders o ON o.id=r.order_id WHERE o.session_id=?',s.id);
   return {reviews,demo:true,notice:'โหมดสาธิตสำหรับนำเสนอ ไม่มีการชำระเงินจริง',csrf:s.csrf,role:s.role,serverTime:clock(),images,categories,products:all('SELECT * FROM demo_products WHERE session_id=? AND deleted_at IS NULL ORDER BY rowid',s.id).map(p=>({...JSON.parse(p.data),price:p.price,status:p.status,isDemo:true})),deletedProducts:all('SELECT * FROM demo_products WHERE session_id=? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC',s.id).map(p=>({...JSON.parse(p.data),price:p.price,status:p.status,deletedAt:p.deleted_at,isDemo:true})),stores:demoStores.map(shop=>({...shop,isDemo:true})),cart:all('SELECT product_id FROM demo_cart WHERE session_id=? ORDER BY product_id',s.id).map(x=>x.product_id),orders,sales:orders,receipts:all('SELECT * FROM demo_receipts WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(r=>({id:r.id,orderId:r.order_id,total:r.total,currency:r.currency,method:r.method,at:r.created_at,demo:true})),paymentAttempts:all('SELECT * FROM demo_payments WHERE session_id=? ORDER BY created_at DESC,id',s.id).map(p=>({id:p.id,orderId:p.order_id,total:p.total,method:p.method,outcome:p.outcome,at:p.created_at,demo:true}))};
  }
@@ -101,12 +103,12 @@ export function createPresentationApplication({origin='http://localhost:4173',pr
     run('INSERT INTO demo_products(session_id,id,data,price) VALUES(?,?,?,?)',s.id,id,JSON.stringify({id,title,description,category,condition,location,image,store:'room',mode:'fixed',step:50,bids:0,endsAt:null,createdAt:clock(),isDemo:true}),price);json(res,snapshot(s),201);return true;
    }
    if(route==='/api/demo/orders'&&req.method==='POST'){
-    requireRole(s,'buyer');const b=validate(await body(req),['requestKey']),key=requestKey(b.requestKey);let orderId;
-    transaction(()=>{const previous=one('SELECT id FROM demo_orders WHERE session_id=? AND request_key=?',s.id,key);if(previous){orderId=previous.id;return;}
+    requireRole(s,'buyer');const b=validate(await body(req),['requestKey','pickup']),key=requestKey(b.requestKey),pickup=JSON.stringify(pickupInput(b,clock())||null);let orderId;
+    transaction(()=>{const previous=one('SELECT id,pickup FROM demo_orders WHERE session_id=? AND request_key=?',s.id,key);if(previous){if((previous.pickup||'null')!==pickup)fail(409,'เวลานัดรับไม่ตรงกับคำสั่งซื้อเดิม');orderId=previous.id;return;}
      if(one('SELECT count(*) AS n FROM demo_orders WHERE session_id=?',s.id).n>=200)fail(409,'จำนวนคำสั่งซื้อเดโมเต็ม');
      const products=all('SELECT p.* FROM demo_cart c JOIN demo_products p ON p.session_id=c.session_id AND p.id=c.product_id WHERE c.session_id=? ORDER BY p.id',s.id);if(!products.length||products.some(p=>p.deleted_at!==null||p.status!=='active'||JSON.parse(p.data).mode!=='fixed'))fail(409,'เลือกสินค้าเดโมที่พร้อมขายก่อน');
      const items=products.map(p=>{const data=JSON.parse(p.data);return {id:p.id,title:data.title,price:p.price,image:data.image,store:data.store};}),total=items.reduce((sum,item)=>sum+item.price,0);orderId=randomUUID();
-     run('INSERT INTO demo_orders VALUES(?,?,?,?,?,?,?,?)',orderId,s.id,'awaiting_payment',total,JSON.stringify(items),key,clock(),clock());
+     run('INSERT INTO demo_orders(id,session_id,status,total,items,request_key,created_at,updated_at,pickup) VALUES(?,?,?,?,?,?,?,?,?)',orderId,s.id,'awaiting_payment',total,JSON.stringify(items),key,clock(),clock(),pickup);
      for(const p of products)run("UPDATE demo_products SET status='reserved' WHERE session_id=? AND id=?",s.id,p.id);run('DELETE FROM demo_cart WHERE session_id=?',s.id);
     });json(res,{...snapshot(s),orderId},201);return true;
    }

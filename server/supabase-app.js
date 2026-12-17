@@ -1,3 +1,4 @@
+import {pickupInput} from './pickup.js';
 import {createServer} from 'node:http';
 import {randomBytes,randomUUID,createCipheriv,createDecipheriv,createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -41,9 +42,10 @@ export function createSupabaseApplication({url,publishableKey,origin='http://loc
  async function read(req,binary=false){let n=0,chunks=[];const max=binary?2*1024*1024:65536;for await(const c of req){n+=c.length;if(n>max)fail(413,'ไฟล์หรือข้อมูลใหญ่เกินกำหนด');chunks.push(c);}const b=Buffer.concat(chunks);if(binary)return b;if(!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))fail(415,'ต้องส่งข้อมูลแบบ JSON');try{const data=JSON.parse(b.toString());if(!data||Array.isArray(data)||typeof data!=='object')throw Error();return data;}catch{fail(400,'JSON ไม่ถูกต้อง');}}
  function deliveryInput(b){
   const delivery=choice(b.delivery,['pickup','shipping'],'วิธีรับสินค้า');
+  const pickup=pickupInput(b,clock());
   if(delivery==='pickup'){
    if(['recipientName','phone','address'].some(k=>b[k]!=null&&b[k]!==''))fail(400,'นัดรับไม่ต้องส่งชื่อ เบอร์โทร หรือที่อยู่จัดส่ง');
-   return {delivery,recipientName:null,phone:null,address:null};
+   return {delivery,pickup,recipientName:null,phone:null,address:null};
   }
   const recipientName=string(b.recipientName,'ชื่อผู้รับ',{min:1,max:100}),phone=string(b.phone,'เบอร์โทร',{min:6,max:30}),address=string(b.address,'ที่อยู่จัดส่ง',{min:10,max:1000});
   if(!/^[+0-9() -]+$/.test(phone))fail(400,'เบอร์โทรไม่ถูกต้อง');
@@ -161,7 +163,7 @@ export function createSupabaseApplication({url,publishableKey,origin='http://loc
     }else if(deliveryRoute){
      if(req.method!=='POST')fail(405,'วิธีทำรายการไม่ถูกต้อง');
      if(!uuid.test(deliveryRoute[1]))fail(400,'รหัสคำสั่งซื้อไม่ถูกต้อง');
-     const b=await read(req);if(Object.keys(b).some(k=>!['delivery','recipientName','phone','address'].includes(k)))fail(400,'ข้อมูลรับสินค้าไม่ถูกต้อง');
+     const b=await read(req);if(Object.keys(b).some(k=>!['delivery','pickup','recipientName','phone','address'].includes(k)))fail(400,'ข้อมูลรับสินค้าไม่ถูกต้อง');
      action='order_delivery';payload={orderId:deliveryRoute[1],...deliveryInput(b)};
      limit('order_delivery:'+user.id,30,60000);
     }else if(shipmentRoute){
@@ -235,7 +237,7 @@ export function createSupabaseApplication({url,publishableKey,origin='http://loc
     }
     else if(/^\/api\/(favorites|cart)\/[^/]+$/.test(route)&&['PUT','DELETE'].includes(req.method)){const [, ,kind,productId]=route.split('/');if(kind==='cart'&&!uuid.test(productId)&&!/^p(?:[1-9]|1[0-6])$/.test(productId))fail(400,'รหัสสินค้าไม่ถูกต้อง');action=(kind==='favorites'?'favorite':'cart')+(req.method==='PUT'?'_add':'_remove');payload={productId};}
     else if(route==='/api/orders'&&req.method==='POST'){
-     const b=await read(req);if(Object.keys(b).some(k=>!['productIds','delivery','recipientName','phone','address','requestKey'].includes(k)))fail(400,'ข้อมูลคำสั่งซื้อไม่ถูกต้อง ห้ามส่งยอดเงินหรือค่าจัดส่ง');
+     const b=await read(req);if(Object.keys(b).some(k=>!['productIds','delivery','pickup','recipientName','phone','address','requestKey'].includes(k)))fail(400,'ข้อมูลคำสั่งซื้อไม่ถูกต้อง ห้ามส่งยอดเงินหรือค่าจัดส่ง');
      if(!Array.isArray(b.productIds)||b.productIds.length<1||b.productIds.length>20||b.productIds.some(id=>typeof id!=='string'||(!uuid.test(id)&&!/^p(?:[1-9]|1[0-6])$/.test(id))))fail(400,'เลือกสินค้า 1 ถึง 20 รายการด้วยรหัสสินค้าที่ถูกต้อง');
      action='reserve';payload={productIds:b.productIds,requestKey:string(b.requestKey,'รหัสคำขอ',{min:10,max:100}),...deliveryInput(b)};
     }

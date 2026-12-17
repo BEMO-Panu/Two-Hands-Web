@@ -30,7 +30,9 @@ async function applyPayments(target) {
  await target.exec(await readFile(new URL('../migrations/202611010010_listing_delete.sql',import.meta.url),'utf8'));
  await target.exec(await readFile(new URL('./listing-delete.sql',import.meta.url),'utf8'));
  await target.exec(await readFile(new URL('../migrations/202611070011_product_reviews.sql',import.meta.url),'utf8'));
- await target.exec(await readFile(new URL('./product-reviews.sql',import.meta.url),'utf8'));
+ for(const file of ['../migrations/202612170012_shop_chat.sql','../migrations/202612170013_pickup_details.sql','product-reviews.sql','shop-chat.sql','pickup-details.sql']){
+  await target.exec(await readFile(new URL(file,import.meta.url),'utf8'));
+ }
  await target.exec(await readFile(new URL('./admin-mfa-policy.sql',import.meta.url),'utf8'));
  await target.exec(await readFile(new URL('./sample-commerce.sql',import.meta.url),'utf8'));
  await target.exec(await readFile(new URL('./sample-auctions.sql',import.meta.url),'utf8'));

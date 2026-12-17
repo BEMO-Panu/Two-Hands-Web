@@ -50,10 +50,10 @@ export function createShopChat({api,openModal,esc,requireUser}) {
     if(!trial&&!requireUser())return;
     const path='/chats/'+productId+(buyerId?'/'+buyerId:'');
     openModal(name,`<section class="chat-room">
-      <button class="text-button" id="chat-back">← ${trial?'เมนูทดลอง':'กล่องข้อความ'}</button>
+      <button class="text-button" id="chat-back">← ${trial?(trial.backLabel||'เมนูทดลอง'):'กล่องข้อความ'}</button>
 
       ${trial?'<button class="button outline" id="chat-switch">สลับบทบาท</button>':''}
-      <strong>${esc(title)}</strong>
+      <strong>${esc(title)}${trial?.backLabel?'<small class="sample-chat-note">ร้านจำลอง · สลับบทบาทเพื่อตอบเอง ข้อความหายเมื่อโหลดหน้าใหม่</small>':''}</strong>
       <div class="chat-log" role="log" aria-live="polite">กำลังโหลด…</div>
       <form class="chat-compose"><textarea rows="2" maxlength="2000" required aria-label="ข้อความ" placeholder="พิมพ์ข้อความ…"></textarea><button class="button primary">ส่ง</button></form>
       <small role="alert"></small></section>`,trial?'บทสนทนาจำลอง':'TWO-HANDS · แชทส่วนตัว');
